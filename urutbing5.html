@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Urutkan Kata Bahasa Inggris</title>
+<style>
+  body {
+    background-color: #0b3b66; /* Biru tua */
+    font-family: Arial, sans-serif;
+    color: #003366;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  .container {
+    background-color: #b3e5fc; /* Biru muda */
+    padding: 20px;
+    border-radius: 15px;
+    width: 80%;
+    max-width: 800px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.3);
+  }
+
+  h1 {
+    text-align: center;
+    color: #003366;
+  }
+
+  .tokens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 15px 0;
+    background: rgba(255,255,255,0.7);
+    padding: 10px;
+    border-radius: 10px;
+    min-height: 60px;
+  }
+
+  .token {
+    background: white;
+    border: 1px solid #003366;
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .token:active {
+    cursor: grabbing;
+  }
+
+  textarea {
+    width: 100%;
+    height: 80px;
+    background-color: white; /* sesuai poin 12 */
+    border: 2px dashed #003366;
+    border-radius: 10px;
+    resize: none;
+    padding: 10px;
+    font-size: 16px;
+    color: #003366;
+  }
+
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+  }
+
+  button {
+    background: white;
+    border: 1px solid #003366;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    color: #003366;
+    font-weight: bold;
+  }
+
+  button:hover {
+    background: #e8f4ff;
+  }
+
+  #feedback {
+    text-align: center;
+    font-weight: bold;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>Urutkan Kata Bahasa Inggris</h1>
+    <div id="question-number">Soal 1 dari 5</div>
+
+    <div id="tokens" class="tokens"></div>
+
+    <div id="drop-area" ondragover="event.preventDefault()" ondrop="handleDrop(event)">
+      <textarea id="answer" readonly placeholder=""></textarea>
+    </div>
+
+    <div class="controls">
+      <div>
+        <button onclick="prevQuestion()">Previous</button>
+        <button onclick="nextQuestion()">Next</button>
+      </div>
+      <div>
+        <button onclick="resetQuestion()">Reset</button>
+        <button onclick="checkAnswer()">Hasil</button>
+      </div>
+    </div>
+
+    <div id="feedback"></div>
+  </div>
+
+<script>
+  // Kalimat per soal
+  const sentences = [
+    "I am going to the market",
+    "I will go to the mountain",
+    "I will play football tomorrow",
+    "I am speaking English",
+    "I went to the zoo yesterday"
+  ];
+
+  const wordLists = sentences.map(s => s.split(" "));
+  let current = 0;
+  let state = {};
+
+  // Fungsi acak
+  function shuffle(array) {
+    const a = array.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Render soal
+  function renderQuestion(index) {
+    document.getElementById("question-number").textContent = `Soal ${index + 1} dari ${sentences.length}`;
+    const tokenContainer = document.getElementById("tokens");
+    tokenContainer.innerHTML = "";
+    const answerArea = document.getElementById("answer");
+    answerArea.value = "";
+    document.getElementById("feedback").textContent = "";
+
+    if (!state[index]) {
+      state[index] = {
+        order: shuffle(wordLists[index]),
+        visible: Array(wordLists[index].length).fill(true)
+      };
+    }
+
+    state[index].order.forEach((word, i) => {
+      if (state[index].visible[i]) {
+        const span = document.createElement("span");
+        span.className = "token";
+        span.textContent = word;
+        span.draggable = true;
+        span.addEventListener("dragstart", e => {
+          e.dataTransfer.setData("text/plain", JSON.stringify({ q: index, pos: i, word }));
+        });
+        span.addEventListener("click", () => moveWordToAnswer(index, i));
+        tokenContainer.appendChild(span);
+      }
+    });
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    const data = e.dataTransfer.getData("text/plain");
+    if (data) {
+      const { q, pos } = JSON.parse(data);
+      moveWordToAnswer(q, pos);
+    }
+  }
+
+  function moveWordToAnswer(q, pos) {
+    if (q !== current) return;
+    const word = state[q].order[pos];
+    const answerArea = document.getElementById("answer");
+    const cur = answerArea.value.trim();
+    answerArea.value = cur ? cur + " " + word : word;
+    state[q].visible[pos] = false;
+    renderTokensOnly(q);
+  }
+
+  function renderTokensOnly(index) {
+    const tokenContainer = document.getElementById("tokens");
+    tokenContainer.innerHTML = "";
+    state[index].order.forEach((word, i) => {
+      if (state[index].visible[i]) {
+        const span = document.createElement("span");
+        span.className = "token";
+        span.textContent = word;
+        span.draggable = true;
+        span.addEventListener("dragstart", e => {
+          e.dataTransfer.setData("text/plain", JSON.stringify({ q: index, pos: i, word }));
+        });
+        span.addEventListener("click", () => moveWordToAnswer(index, i));
+        tokenContainer.appendChild(span);
+      }
+    });
+  }
+
+  function checkAnswer() {
+    const userAns = document.getElementById("answer").value.trim();
+    const correct = sentences[current];
+    const feedback = document.getElementById("feedback");
+    if (userAns === correct) {
+      feedback.style.color = "green";
+      feedback.textContent = "Hebat jawaban anda benar";
+    } else {
+      feedback.style.color = "red";
+      feedback.textContent = "Maaf jawaban anda salah ulangi lagi";
+    }
+  }
+
+  function resetQuestion() {
+    state[current].visible = Array(wordLists[current].length).fill(true);
+    document.getElementById("answer").value = "";
+    document.getElementById("feedback").textContent = "";
+    renderQuestion(current);
+  }
+
+  function nextQuestion() {
+    if (current < sentences.length - 1) {
+      current++;
+      renderQuestion(current);
+    }
+  }
+
+  function prevQuestion() {
+    if (current > 0) {
+      current--;
+      renderQuestion(current);
+    }
+  }
+
+  renderQuestion(current);
+</script>
+</body>
+</html>
